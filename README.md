@@ -23,11 +23,11 @@ A high-performance Rust library for integrating with Splunk, providing utilities
 
 ## Installation
 
-Add this to your `Cargo.toml`:
+Install the library from GitHub by adding it to your `Cargo.toml`. Cargo records the selected Git revision in the consuming application's `Cargo.lock`.
 
 ```toml
 [dependencies]
-splunklib_rust = "0.3.2"
+splunklib_rust = { git = "https://github.com/eduardosantos1989/splunklib_rust.git", version = "0.3.3" }
 ```
 
 ## Modules
@@ -260,8 +260,6 @@ time=1735032800, sid=123456789, Application started successfully
 
 ### [`splunk_http_sender`](lib/splunk_http_sender.rs)
 
-Use `HttpEventSenderBuilder::build_with_client_builder` to supply a reqwest transport builder, for example `reqwest::Client::builder().tls_backend_rustls()` with reqwest's `rustls` feature enabled. The sender applies its verification settings, optional CA bundle and timeouts to that builder. Existing callers can continue using `build()`.
-
 Send events to Splunk HEC or Custom ingest collectors.
 
 ```rust
@@ -325,6 +323,28 @@ let sender = HttpEventSenderBuilder::new(
     .build()
     .await?;
 ```
+
+#### TLS 1.3 with TLS 1.2 fallback
+
+`build()` uses the library’s native TLS default. On macOS that backend uses Secure Transport, which is limited to TLS 1.2. To negotiate TLS 1.3 on macOS and Windows, enable reqwest’s `rustls` feature in your application and pass the backend explicitly. Add this entry to the same `[dependencies]` section as `splunklib_rust`:
+
+```toml
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+```
+
+```rust
+use splunklib_rust::splunk_http_sender::{HttpEventSender, HttpEventSenderBuilder, Result};
+
+pub async fn collector(url: &str) -> Result<HttpEventSender> {
+    let transport = reqwest::Client::builder().tls_backend_rustls();
+    HttpEventSenderBuilder::new(url)
+        .verify_ssl(true)
+        .build_with_client_builder(transport)
+        .await
+}
+```
+
+This client prefers TLS 1.3 and can connect to TLS 1.2-only collectors. With verification enabled, it checks the certificate chain and hostname using platform trust. For a private collector, call `tls_ca_pem` on the sender builder before `build_with_client_builder` to trust only that PEM bundle. The sender applies its configured timeouts and pooling settings to the supplied builder.
 
 #### Authentication and ingest mode
 
