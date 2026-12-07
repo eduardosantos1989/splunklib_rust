@@ -27,7 +27,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-splunklib_rust = "0.3.1"
+splunklib_rust = "0.3.2"
 ```
 
 ## Modules
@@ -259,6 +259,8 @@ time=1735032800, sid=123456789, Application started successfully
 ```
 
 ### [`splunk_http_sender`](lib/splunk_http_sender.rs)
+
+Use `HttpEventSenderBuilder::build_with_client_builder` to supply a reqwest transport builder, for example `reqwest::Client::builder().tls_backend_rustls()` with reqwest's `rustls` feature enabled. The sender applies its verification settings, optional CA bundle and timeouts to that builder. Existing callers can continue using `build()`.
 
 Send events to Splunk HEC or Custom ingest collectors.
 

@@ -1004,9 +1004,18 @@ impl HttpEventSenderBuilder {
     }
 
     pub async fn build(self) -> Result<HttpEventSender> {
+        self.build_with_client_builder(ClientBuilder::new()).await
+    }
+
+    /// Build with a caller-selected HTTP transport (for example a TLS backend).
+    /// The sender applies its own verification, CA bundle, pooling and timeouts.
+    pub async fn build_with_client_builder(
+        self,
+        client_builder: ClientBuilder,
+    ) -> Result<HttpEventSender> {
         let base_url = Url::parse(&self.url)?;
 
-        let mut client_builder = ClientBuilder::new()
+        let mut client_builder = client_builder
             .danger_accept_invalid_certs(!self.verify_ssl)
             .danger_accept_invalid_hostnames(!self.verify_ssl)
             .tcp_keepalive(Duration::from_secs(60))
@@ -1058,6 +1067,18 @@ mod tests {
     use super::*;
     use serde_json::json;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[tokio::test]
+    async fn supplied_client_builder_controls_the_transport() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let sender = HttpEventSenderBuilder::new(&url)
+            .build_with_client_builder(Client::builder().https_only(true))
+            .await
+            .unwrap();
+        let error = sender.client.get(url).send().await.unwrap_err();
+        assert!(error.is_builder());
+    }
 
     #[tokio::test]
     async fn send_events_batched_rejects_zero_batch_size() {
